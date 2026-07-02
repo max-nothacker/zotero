@@ -1686,12 +1686,30 @@ describe("ZoteroPane", function () {
 		});
 
 		it("should shift-tab across the zotero pane", async function () {
+			Zotero.Debug.init(1);
+
+			// Log all currently open windows to help diagnose intermittent
+			// failures caused by other tests leaving windows open and stealing focus
+			Zotero.debug("Open windows at start of shift-tab test:");
+			for (let openWin of Services.wm.getEnumerator(null)) {
+				Zotero.debug("  - "
+					+ "type=" + (openWin.document.documentElement.getAttribute("windowtype") || "")
+					+ ", URL=" + openWin.location.href
+					+ ", title=" + JSON.stringify(openWin.document.title)
+					+ ", active=" + (openWin === Services.focus.activeWindow));
+			}
+
 			// Start from the Advanced Search button (the last focusable element in the
 			// search field) so the first shift-tab exercises advanced button -> search field
 			let advancedButton = doc.getElementById('zotero-tb-search-advanced-button');
 			advancedButton.focus();
 
 			for (let id of sequence) {
+				Zotero.debug("shift-tab: expecting " + id
+					+ " -- active element is "
+					+ (doc.activeElement.id || [...doc.activeElement.classList].join("."))
+					+ ", active window is " + Services.focus.activeWindow?.location.href);
+
 				// Set up focus listener before dispatching the event
 				// to avoid racing against async focus from setTimeout.
 				// Use "focusin" rather than "focus" because the target is a XUL
