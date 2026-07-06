@@ -18,6 +18,13 @@ function makePath {
 if [ -z "$Z_EXECUTABLE" ]; then
 	if [ "`uname`" == "Darwin" ]; then
 		Z_EXECUTABLE="$ROOT_DIR/app/staging/Zotero.app/Contents/MacOS/zotero"
+	elif [ ! -z $IS_CYGWIN ]; then
+		if [ "$(uname -m)" = "aarch64" ]; then
+			arch="arm64"
+		else
+			arch="x64"
+		fi
+		Z_EXECUTABLE="$ROOT_DIR/app/staging/Zotero_win-$arch/zotero.exe"
 	else
 		arch=""
 		if [ "$(uname -m)" = "aarch64" ]; then
@@ -180,7 +187,8 @@ fi
 ZOTERO_TEST=1 "$ROOT_DIR/app/scripts/dir_build" -q
 
 makePath FX_PROFILE "$PROFILE"
-MOZ_NO_REMOTE=1 NO_EM_RESTART=1 "$Z_EXECUTABLE" -profile "$FX_PROFILE" \
+makePath Z_DATA_DIR "$TEMPDIR/Zotero"
+MOZ_NO_REMOTE=1 NO_EM_RESTART=1 "$Z_EXECUTABLE" -profile "$FX_PROFILE" -datadir "$Z_DATA_DIR" \
     -test "$TESTS" -grep "$GREP" -retries "$RETRIES" -ZoteroTest $Z_ARGS
 
 # Check for success

@@ -72,33 +72,55 @@ def main():
         tmp_src_dir = os.path.join(tmp_dir, 'zotero')
         
         # Export a clean copy of the source tree
-        subprocess.check_call([
-            'rsync',
-            '-aL',
-            # Exclude hidden files
-            '--exclude', '.*',
-            '--exclude', '#*',
-            '--exclude', 'package.json',
-            '--exclude', 'package-lock.json',
-            '.' + os.sep,
-            tmp_src_dir + os.sep
-        ])
-        
+        # Copy with Python instead of rsync/find, which misparse arguments
+        # when MSYS binaries are invoked from native Windows Python
+        if os.name == 'nt':
+            def ignore_excluded(dirname, entries):
+                return [
+                    e for e in entries
+                    if e.startswith('.') or e.startswith('#')
+                    or e in ('package.json', 'package-lock.json')
+                ]
+            shutil.copytree('.', tmp_src_dir, ignore=ignore_excluded, symlinks=False)
+        else:
+            subprocess.check_call([
+                'rsync',
+                '-aL',
+                # Exclude hidden files
+                '--exclude', '.*',
+                '--exclude', '#*',
+                '--exclude', 'package.json',
+                '--exclude', 'package-lock.json',
+                '.' + os.sep,
+                tmp_src_dir + os.sep
+            ])
+
         # Make sure rsync worked
         d = os.path.join(tmp_src_dir, 'chrome')
         if not os.path.isdir(d):
             raise FileNotFoundError(d + " not found")
-        
+
         # Delete CSL locale support files
-        subprocess.check_call([
-            'find',
-            os.path.normpath(tmp_src_dir + '/chrome/content/zotero/locale/csl/'),
-            '-mindepth', '1',
-            '!', '-name', '*.xml',
-            '!', '-name', 'locales.json',
-            #'-print',
-            '-delete'
-        ])
+        csl_dir = os.path.normpath(tmp_src_dir + '/chrome/content/zotero/locale/csl/')
+        if os.name == 'nt':
+            for root, dirs, files in os.walk(csl_dir, topdown=False):
+                for name in files:
+                    if not name.endswith('.xml') and name != 'locales.json':
+                        os.remove(os.path.join(root, name))
+                for name in dirs:
+                    path = os.path.join(root, name)
+                    if not os.listdir(path):
+                        os.rmdir(path)
+        else:
+            subprocess.check_call([
+                'find',
+                csl_dir,
+                '-mindepth', '1',
+                '!', '-name', '*.xml',
+                '!', '-name', 'locales.json',
+                #'-print',
+                '-delete'
+            ])
         
         # Delete styles build script
         os.remove(os.path.join(tmp_src_dir, 'styles', 'update'))
